@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PrevCBGS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1c2335;--muted:#858b9d;--line:#eceef4;--p:#6857dc;--pale:#f1efff;--red:#e77971;--amb:#e8b65d;--grn:#61b99d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+:root[data-theme="dark"]{--bg:#14151f;--card:#1d1f2d;--ink:#eceef6;--muted:#9aa0b3;--line:#2b2e40;--pale:#2a2750;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14151f;--card:#1d1f2d;--ink:#eceef6;--muted:#9aa0b3;--line:#2b2e40;--pale:#2a2750;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;min-height:100vh}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2{font-family:Manrope,sans-serif;margin:0;letter-spacing:-.5px}
+.muted{color:var(--muted)}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:700;font-size:13px;background:var(--p);color:#fff}
+.btn.sec{background:var(--pale);color:var(--p)}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:11px 12px;margin:6px 0 12px}
+label{font-size:12px;font-weight:600}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.lcard{width:min(400px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:34px 32px}
+.mark{width:40px;height:40px;border-radius:12px;background:var(--p);color:#fff;display:grid;place-items:center;font:800 19px Manrope,sans-serif;margin-bottom:22px}
+header{height:64px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 5%;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.ib{border:0;background:none;font-size:20px;width:38px;height:38px;border-radius:10px}
+.ib:hover{background:var(--pale)}
+.av{width:34px;height:34px;border-radius:11px;background:var(--pale);color:var(--p);display:grid;place-items:center;font-weight:700;margin-left:auto}
+main{max-width:1100px;margin:0 auto;padding:36px 5% 60px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.row h1{font-size:28px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.stat b{display:block;font:800 28px Manrope,sans-serif;margin:8px 0 2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:18px 0 8px}
+.bar i{display:block;height:100%;background:var(--p);transition:width .3s}
+.task{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border:0}
+.chk{width:20px;height:20px;border:1.5px solid var(--muted);border-radius:7px;background:none;color:#fff;font-size:12px;flex-shrink:0;margin-top:2px}
+.chk.on{background:var(--p);border-color:var(--p)}
+.task.done strong{text-decoration:line-through;color:var(--muted)}
+.meta{font-size:11px;color:var(--muted);margin-top:5px;display:flex;gap:10px;align-items:center}
+.late{color:var(--red);font-weight:600}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.bar2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.bar2 .tabs{margin:0}
+#ln{width:auto;margin:0;padding:8px 10px}
+.tag{font-size:10px;font-weight:700;color:var(--p);background:var(--pale);border-radius:5px;padding:2px 6px}
+.tab{border:0;background:none;padding:8px 12px;border-radius:8px;color:var(--muted)}
+.tab.on{background:var(--pale);color:var(--p);font-weight:700}
+#drawer{position:fixed;inset:0 auto 0 0;width:260px;background:var(--card);z-index:12;padding:24px 16px;transform:translateX(-105%);transition:transform .22s;display:flex;flex-direction:column;gap:6px}
+#drawer.open{transform:none}
+#bd{position:fixed;inset:0;background:#11122266;z-index:11}
+.nav{border:0;background:none;text-align:left;padding:12px;border-radius:9px;color:var(--muted);font-weight:500}
+.nav.on{background:var(--pale);color:var(--p);font-weight:700}
+dialog{border:0;border-radius:16px;padding:24px;width:min(460px,calc(100vw - 30px));background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#20223670}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.acts{display:flex;justify-content:flex-end;gap:8px}
+.thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--line);cursor:pointer;display:block}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.pv{width:100%;max-height:240px;object-fit:contain;border-radius:10px;background:var(--line);margin-bottom:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.meta{flex-wrap:wrap}
+.chk.half{border-color:var(--p);color:var(--p);background:none}
+.st{font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--pale);color:var(--p);font-variant-numeric:tabular-nums}
+.st.planned{background:var(--line);color:var(--muted)}
+.ht{width:100%;border-collapse:collapse;font-size:13px;min-width:600px}
+.ht th{text-align:left;color:var(--muted);font-weight:600;padding:10px 8px;border-bottom:1px solid var(--line)}
+.ht td{padding:12px 8px;border-bottom:1px solid var(--line)}
+:root{--el:#d9a03a;--me:#4e8be8;--elbg:#fff3d6;--elfg:#8a5d00;--mebg:#e4eeff;--mefg:#2c5fb8}
+:root[data-theme="dark"]{--elbg:#3a2f12;--elfg:#f0c36a;--mebg:#16284a;--mefg:#8db4f5}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--elbg:#3a2f12;--elfg:#f0c36a;--mebg:#16284a;--mefg:#8db4f5}}
+.cal-h{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.cal-h h2{flex:1;font-size:18px;text-transform:capitalize}
+.cal-h .btn{padding:8px 12px}
+.leg{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:12px}
+.ld{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.ld.el,.dots i.el{background:var(--el)}
+.ld.me,.dots i.me{background:var(--me)}
+.wd,.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.wd{margin-bottom:4px}
+.wd span{text-align:center;font-size:11px;font-weight:600;color:var(--muted);padding:6px 0}
+.cg{gap:4px}
+.cc{border:0;background:none;border-radius:12px;min-height:56px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px}
+.cc:hover{background:var(--pale)}
+.cc.out{opacity:.45}
+.cc.sel{background:var(--pale);box-shadow:inset 0 0 0 2px var(--p)}
+.cc .n{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font-weight:600}
+.cc.today .n{background:var(--p);color:#fff}
+.dots{display:flex;gap:3px;justify-content:center;min-height:7px}
+.dots i{width:7px;height:7px;border-radius:50%;display:block}
+.chips{display:none;width:100%}
+.chip{display:block;font-size:10px;font-weight:600;border-radius:5px;padding:2px 5px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.chip.el,.ty.el{background:var(--elbg);color:var(--elfg)}
+.chip.me,.ty.me{background:var(--mebg);color:var(--mefg)}
+.ty{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;flex-shrink:0;margin-top:2px}
+.dl{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.dd{margin:14px 0 18px}
+.dd dt{font-size:11px;font-weight:600;color:var(--muted);margin-top:12px}
+.dd dd{margin:4px 0 0;font-size:14px}
+.dbtn{padding:8px 12px;flex-shrink:0}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.pu .bar{margin:14px 0 10px}
+.fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.fbar select{width:auto;margin:0;padding:8px 10px}
+.chk2{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.chk2 input{width:16px;height:16px;margin:0;padding:0}
+@media(min-width:701px){.cc{min-height:104px;align-items:stretch;border:1px solid var(--line);border-radius:10px;padding:6px 5px}.cc .n{align-self:flex-start}.dots{display:none}.chips{display:block}}
+@media(max-width:700px){.stats{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<section id="login">
+  <form class="lcard" id="lf">
+    <div class="mark">P</div>
+    <h1>Ravi de vous revoir</h1>
+    <p class="muted">Connectez-vous pour retrouver vos tâches.</p>
+    <label for="id">Identifiant</label><input id="id" required autocomplete="username">
+    <label for="pw">Mot de passe</label><input id="pw" type="password" required autocomplete="current-password">
+    <p id="lerr" style="color:var(--red);font-size:12px;margin:0 0 10px" hidden></p>
+    <button class="btn" style="width:100%">Connexion</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <div id="bd" hidden></div>
+  <aside id="drawer">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px"><span class="mark" style="margin:0;width:34px;height:34px;font-size:16px">P</span><b style="font:800 16px Manrope">PrevCBGS</b></div>
+    <button class="nav on" data-p="dashboard">Vue d’ensemble</button>
+    <button class="nav" data-p="tasks">Mes tâches</button>
+    <button class="nav" data-p="history">Historique</button>
+    <button class="nav" data-p="calendar">Calendrier</button>
+    <button class="nav" data-p="settings">Paramètres</button>
+    <button class="nav" data-p="adash" hidden>Vue d’ensemble</button>
+    <button class="nav" data-p="perf" hidden>Performance</button>
+    <button class="nav" id="out2" hidden>Se déconnecter</button>
+  </aside>
+  <header>
+    <button class="ib" id="om" aria-label="Ouvrir le menu">☰</button>
+    <b id="ttl">Vue d’ensemble</b>
+    <div class="av" id="av">A</div>
+  </header>
+  <main>
+    <section data-s="adash" hidden>
+      <div class="row"><div><h1>Bonjour <span id="wa"></span></h1><p class="muted">Créez les tâches et assignez-les à vos utilisateurs.</p></div><button class="btn" data-new>＋ Nouvelle tâche</button></div>
+      <div class="tabs" style="margin-bottom:14px"><button class="tab on" data-sub="home">Accueil</button><button class="tab" data-sub="hist">Historique</button></div>
+      <div data-sub-p="home">
+        <div class="fbar"><select id="fu1" aria-label="Filtrer par utilisateur"><option value="all">Tous les utilisateurs</option><option value="aitmoulid">Aitmoulid</option><option value="omar">Omar</option><option value="abdessamad">Abdessamad</option><option value="taib">Taib</option><option value="hicham">Hicham</option></select><select id="fl1" aria-label="Filtrer par ligne"><option value="all">Toutes les lignes</option><option value="RGB2">RGB2</option><option value="PET">PET</option></select><select id="ft1" aria-label="Filtrer par type"><option value="all">Tous les types</option><option value="Mécanique">Mécanique</option><option value="Électrique">Électrique</option></select><label class="chk2"><input type="checkbox" id="fr1"> En retard uniquement</label></div>
+        <div class="card" style="overflow-x:auto"><div id="al"></div></div>
+      </div>
+      <div data-sub-p="hist" hidden>
+        <div class="fbar"><select id="fu2" aria-label="Filtrer par utilisateur"><option value="all">Tous les utilisateurs</option><option value="aitmoulid">Aitmoulid</option><option value="omar">Omar</option><option value="abdessamad">Abdessamad</option><option value="taib">Taib</option><option value="hicham">Hicham</option></select><select id="fl2" aria-label="Filtrer par ligne"><option value="all">Toutes les lignes</option><option value="RGB2">RGB2</option><option value="PET">PET</option></select><select id="ft2" aria-label="Filtrer par type"><option value="all">Tous les types</option><option value="Mécanique">Mécanique</option><option value="Électrique">Électrique</option></select><label class="chk2"><input type="checkbox" id="fr2"> En retard uniquement</label></div>
+        <div class="card" style="overflow-x:auto"><div id="ah"></div></div>
+      </div>
+    </section>
+    <section data-s="perf" hidden>
+      <div class="row"><div><h1>Performance</h1><p class="muted">Progression et tâches en retard de chaque utilisateur.</p></div></div>
+      <div class="pgrid" id="pl"></div>
+      <div id="pd" hidden></div>
+    </section>
+    <section data-s="dashboard">
+      <div class="row"><div><h1>Bonjour <span id="wn"></span></h1><p class="muted">Voici ce qui mérite votre attention aujourd’hui.</p></div></div>
+      <div class="card" style="margin-bottom:16px"><div class="row" style="margin:0"><h2 style="font-size:16px">Votre progression</h2><b id="pc" style="color:var(--p)">0%</b></div><div class="bar"><i id="pf" style="width:0"></i></div><span class="muted" id="pcap"></span></div>
+      <div class="stats">
+        <div class="card stat"><span class="muted">À faire</span><b id="s1">0</b><span class="muted">tâches en attente</span></div>
+        <div class="card stat"><span class="muted">En retard</span><b id="s2" style="color:var(--red)">0</b><span class="muted">à traiter rapidement</span></div>
+        <div class="card stat"><span class="muted">Terminées</span><b id="s3" style="color:var(--grn)">0</b><span class="muted">tâches accomplies</span></div>
+      </div>
+      <div>
+        <div class="card"><h2 style="font-size:16px">À venir</h2><div id="up"></div></div>
+      </div>
+    </section>
+    <section data-s="tasks" hidden>
+      <div class="row"><div><h1>Mes tâches</h1><p class="muted">Vos tâches du jour et celles en retard.</p></div></div>
+      <div class="card"><div class="bar2"><div class="tabs"><button class="tab on" data-f="all">Toutes</button><button class="tab" data-f="late">En retard</button><button class="tab" data-f="open">À faire</button></div><select id="ln" aria-label="Filtrer par ligne"><option value="all">Tout</option><option value="RGB2">RGB2</option><option value="PET">PET</option></select></div><div id="tl"></div></div>
+    </section>
+    <section data-s="history" hidden>
+      <div class="row"><div><h1>Historique</h1><p class="muted">Les tâches terminées, avec leur durée.</p></div></div>
+      <div class="card" style="overflow-x:auto"><div id="hl"></div></div>
+    </section>
+    <section data-s="calendar" hidden>
+      <div class="row"><div><h1>Calendrier</h1><p class="muted">Retrouvez vos tâches à venir par date planifiée.</p></div></div>
+      <div class="card" id="cal"></div>
+    </section>
+    <section data-s="settings" hidden>
+      <div class="row"><div><h1>Paramètres</h1><p class="muted">Gérez votre session.</p></div></div>
+      <div class="card row" style="margin:0"><div>Connecté en tant que <b id="si"></b><br><span class="muted" id="sr"></span></div><button class="btn sec" id="out">Se déconnecter</button></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form id="tf" method="dialog">
+    <h2 id="dt" style="margin-bottom:14px">Nouvelle tâche</h2>
+    <label for="t0">Assigner à *</label><select id="t0" required><option value="">Choisir un utilisateur</option><option value="aitmoulid">Aitmoulid</option><option value="omar">Omar</option><option value="abdessamad">Abdessamad</option><option value="taib">Taib</option><option value="hicham">Hicham</option></select>
+    <label for="t1">Titre *</label><input id="t1" maxlength="120" required placeholder="Ex. Préparer le rapport">
+    <label for="t2">Description (facultatif)</label><textarea id="t2" rows="2"></textarea>
+    <label for="t5">Ligne *</label><select id="t5" required><option value="">Choisir une ligne</option><option value="RGB2">RGB2</option><option value="PET">PET</option></select>
+    <label for="t6">Type *</label><select id="t6" required><option value="">Choisir un type</option><option value="Électrique">Électrique</option><option value="Mécanique">Mécanique</option></select>
+    <label for="t7">Équipement *</label><input id="t7" maxlength="120" required placeholder="Ex. Convoyeur d’entrée">
+    <label for="t8">Outils nécessaires *</label><textarea id="t8" rows="2" maxlength="300" required placeholder="Ex. Clés plates, multimètre"></textarea>
+    <label for="t9">Emplacement dans l’usine *</label><input id="t9" maxlength="160" required list="locs" placeholder="Choisir ou saisir un emplacement"><datalist id="locs"></datalist>
+    <div><div><label for="t3">Date planifiée</label><input id="t3" type="date" required></div>
+    </div>
+    <div class="acts"><button type="button" class="btn sec" id="ddel" style="margin-right:auto;color:var(--red)" hidden>Supprimer la tâche</button><button type="button" class="btn sec" id="cx">Annuler</button><button class="btn">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="pdlg">
+  <h2 id="ph2" style="margin-bottom:6px">Preuve de réalisation</h2>
+  <p class="muted" style="margin:0"><span id="pdesc"></span> « <b id="ptask"></b> ».</p>
+  <div class="pick">
+    <button type="button" class="btn" id="bcam">Prendre une photo</button>
+    <button type="button" class="btn sec" id="bgal">Choisir dans la galerie</button>
+  </div>
+  <input type="file" id="fcam" accept="image/*" capture="environment" hidden>
+  <input type="file" id="fgal" accept="image/*" hidden>
+  <img id="pv" class="pv" alt="Aperçu de la photo" hidden>
+  <p id="perr" style="color:var(--red);font-size:12px" hidden></p>
+  <div class="acts"><button type="button" class="btn sec" id="pcx">Annuler</button><button type="button" class="btn" id="pok" disabled>Terminer la tâche</button></div>
+</dialog>
+<dialog id="cdlg">
+  <h2 style="margin-bottom:8px">Êtes-vous sûr ?</h2>
+  <p class="muted" style="margin:0 0 16px">Voulez-vous vraiment supprimer la tâche « <b id="ctask"></b> » assignée à <b id="cown"></b> ? Cette action est définitive.<span id="cwarn" style="color:var(--red)"></span></p>
+  <div class="acts"><button type="button" class="btn sec" id="cno">Annuler</button><button type="button" class="btn" id="cyes" style="background:var(--red)">Valider</button></div>
+</dialog>
+<dialog id="ddlg">
+  <h2 id="dtl" style="margin-bottom:4px"></h2>
+  <dl class="dd" id="dbody"></dl>
+  <div class="acts"><button type="button" class="btn sec" id="dcx">Fermer</button></div>
+</dialog>
+<dialog id="vdlg"><img id="vimg" class="pv" alt="Photo de la tâche" style="max-height:70vh"><div class="acts"><button type="button" class="btn sec" id="vcx">Fermer</button></div></dialog>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+const today=()=>iso(0);
+let tasks=[];
+const USERS=['aitmoulid','omar','abdessamad','taib','hicham'],cap=s=>s[0].toUpperCase()+s.slice(1);
+let me=null,role=null,pu=null,delId=null,af={u:'all',l:'all',t:'all',r:false},hf={u:'all',l:'all',t:'all',r:false};
+const mine=()=>tasks.filter(t=>t.owner===me),myH=()=>hist.filter(h=>h.owner===me);
+let hist=[];
+let nid=1,filter='all',line='all',edit=null,page='dashboard',cy=new Date().getFullYear(),cm=new Date().getMonth(),sel=today();
+const p2=n=>String(n).padStart(2,'0');
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return p2(Math.floor(s/3600))+':'+p2(Math.floor(s%3600/60))+':'+p2(s%60)};
+const dur=ms=>{const m=Math.floor(Math.max(0,ms)/60000),h=Math.floor(m/60);return m<1?'< 1 min':h?h+' h '+p2(m%60)+' min':m+' min'};
+const fdt=ms=>new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(ms));
+setInterval(()=>$$('[data-t0]').forEach(e=>{e.textContent=clock(Date.now()-e.dataset.t0)}),1000);
+const fmt=(d,o)=>new Intl.DateTimeFormat('fr-FR',o).format(new Date(d+'T12:00:00'));
+const whenLbl=d=>{if(d===today())return'Aujourd’hui';if(d>today())return'Prévue le '+fmt(d,{day:'numeric',month:'short',year:'numeric'});const n=Math.round((new Date(today()+'T12:00:00')-new Date(d+'T12:00:00'))/864e5);return'En retard depuis le '+fmt(d,{day:'numeric',month:'short',year:'numeric'})+' ('+n+' jour'+(n>1?'s':'')+')'};
+function lbl(d){if(!d)return'Sans échéance';if(d===today())return'Aujourd’hui';if(d===iso(1))return'Demain';return fmt(d,{weekday:'short',day:'numeric',month:'short'})}
+function item(t){const late=!t.completed&&t.dueDate&&t.dueDate<today();
+ return `<div class="task ${t.completed?'done':''}"><button class="chk ${t.status==='taken'?'half':''}" data-tg="${t.id}" aria-label="${t.status==='taken'?'Terminer la tâche':'Prendre en charge'}">${t.status==='taken'?'✓':''}</button>
+ <div style="flex:1"><strong>${esc(t.title)}</strong>
+ <div class="meta"><span class="tag">${esc(t.line)}</span><span class="${late?'late':''}">${esc(whenLbl(t.dueDate))}</span><span class="st ${t.status}">${t.status==='taken'?'Pris en charge · <span data-t0="'+t.startedAt+'">'+clock(Date.now()-t.startedAt)+'</span>':'Planifiée'}</span></div>${t.photoStart?`<img class="thumb" src="${t.photoStart}" data-ph="${t.id}" alt="Photo de la tâche" style="margin-top:8px">`:''}</div>
+ <button class="btn sec dbtn" data-dt="${t.id}">Détails</button></div>`}
+function renderHist(){
+ const H=myH();$('#hl').innerHTML=H.length?`<table class="ht"><thead><tr><th>Ligne</th><th>Tâche</th><th>Date planifiée</th><th>Date prise en charge</th><th>Durée</th></tr></thead><tbody>${H.map(h=>`<tr><td><span class="tag">${esc(h.line)}</span></td><td>${esc(h.title)}</td><td>${h.dueDate?esc(fmt(h.dueDate,{day:'numeric',month:'short',year:'numeric'})):'—'}</td><td>${esc(fdt(h.startedAt))}</td><td><b>${esc(dur(h.endedAt-h.startedAt))}</b></td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune tâche terminée pour le moment. Les tâches terminées apparaîtront ici.</p>'}
+function render(){if(role==='admin')return renderAdmin();renderHist();
+ const MT=mine(),open=MT.filter(t=>!t.completed),done=myH(),late=open.filter(t=>t.dueDate&&t.dueDate<today());
+ const tot=MT.length+done.length,pct=tot?Math.round(done.length/tot*100):0;
+ $('#s1').textContent=open.length;$('#s2').textContent=late.length;$('#s3').textContent=done.length;
+ $('#pc').textContent=pct+'%';$('#pf').style.width=pct+'%';
+ $('#pcap').textContent=`${done.length} terminée(s) sur ${tot}`;
+ const up=open.filter(t=>t.dueDate>=today()).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,4);
+ $('#up').innerHTML=up.length?up.map(t=>`<div class="task"><div><strong>${esc(t.title)}</strong><div class="meta">${esc(lbl(t.dueDate))}</div></div></div>`).join(''):'<p class="muted">Aucune échéance à venir.</p>';
+ const f=MT.filter(t=>(t.status==='taken'||(t.dueDate&&t.dueDate<=today()))&&(filter==='all'||(filter==='open'&&!t.completed)||(filter==='late'&&!t.completed&&t.dueDate&&t.dueDate<today()))&&(line==='all'||t.line===line));
+ $('#tl').innerHTML=f.length?f.map(item).join(''):'<p class="muted">Aucune tâche pour aujourd’hui ni en retard.</p>';
+ renderCal();
+}
+const tc=t=>t.type==='Électrique'?'el':'me';
+function renderCal(){
+ const first=new Date(cy,cm,1),off=(first.getDay()+6)%7,n=new Date(cy,cm+1,0).getDate(),rows=Math.ceil((off+n)/7),by={};
+ mine().forEach(t=>{if(t.dueDate)(by[t.dueDate]||=[]).push(t)});
+ let cells='';
+ for(let i=0;i<rows*7;i++){const d=new Date(cy,cm,1-off+i),k=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),l=by[k]||[];
+  cells+=`<button class="cc${d.getMonth()!==cm?' out':''}${k===today()?' today':''}${k===sel?' sel':''}" data-d="${k}" aria-label="${esc(fmt(k,{weekday:'long',day:'numeric',month:'long'}))}, ${l.length} tâche(s)"><span class="n">${d.getDate()}</span><span class="dots">${l.slice(0,4).map(t=>`<i class="${tc(t)}"></i>`).join('')}</span><span class="chips">${l.slice(0,2).map(t=>`<span class="chip ${tc(t)}">${esc(t.title)}</span>`).join('')}${l.length>2?`<span class="chip" style="color:var(--muted)">+${l.length-2}</span>`:''}</span></button>`}
+ const sl=by[sel]||[];
+ $('#cal').innerHTML=`<div class="cal-h"><h2>${esc(new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(first))}</h2><button class="ib" data-cm="-1" aria-label="Mois précédent">‹</button><button class="btn sec" data-cm="0">Aujourd’hui</button><button class="ib" data-cm="1" aria-label="Mois suivant">›</button></div><div class="leg"><span><i class="ld el"></i>Électrique</span><span><i class="ld me"></i>Mécanique</span></div><div class="wd">${['L','M','M','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div><div class="dl"><b style="text-transform:capitalize">${esc(fmt(sel,{weekday:'long',day:'numeric',month:'long'}))}</b>${sl.length?sl.map(t=>`<div class="task"><span class="ty ${tc(t)}">${esc(t.type)}</span><strong>${esc(t.title)}</strong></div>`).join(''):'<p class="muted" style="margin:10px 0 0">Aucune tâche ce jour-là.</p>'}</div>`}
+function renderPU(){
+ const a=tasks.filter(t=>t.owner===pu),d=hist.filter(h=>h.owner===pu),tot=a.length+d.length,pct=tot?Math.round(d.length/tot*100):0,late=a.filter(t=>t.dueDate&&t.dueDate<today()).length,
+ D=x=>x?esc(fmt(x,{day:'numeric',month:'short',year:'numeric'})):'—',
+ rows=[...a.map(t=>({t,k:'a'})),...d.map(h=>({t:h,k:'d'}))].sort((x,y)=>(x.t.dueDate||'9999').localeCompare(y.t.dueDate||'9999'));
+ $('#pd').innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><button class="ib" data-pback aria-label="Retour">‹</button><h2 style="font-size:22px">${esc(cap(pu))}</h2></div><div class="card" style="margin-bottom:16px"><div class="row" style="margin:0"><h2 style="font-size:16px">Progression</h2><b style="color:var(--p)">${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="row" style="margin:0"><span class="muted">${d.length} terminée(s) sur ${tot}</span><span class="${late?'late':'muted'}">${late} en retard</span></div></div><div class="card" style="overflow-x:auto"><h2 style="font-size:16px;margin-bottom:6px">Tâches</h2>${rows.length?`<table class="ht" style="min-width:860px"><thead><tr><th>Tâche</th><th>Ligne</th><th>Statut</th><th>Date planifiée</th><th>Date prise en charge</th><th>Date de clôture</th><th>Temps passé</th><th></th></tr></thead><tbody>${rows.map(({t,k})=>`<tr><td>${esc(t.title)}</td><td><span class="tag">${esc(t.line)}</span></td><td><span class="st ${k==='d'?'taken':t.status}">${k==='d'?'Clôturée':t.status==='taken'?'Pris en charge':'Planifiée'}</span></td><td>${D(t.dueDate)}</td><td>${t.startedAt?esc(fdt(t.startedAt)):'—'}</td><td>${t.endedAt?esc(fdt(t.endedAt)):'—'}</td><td>${k==='d'?`<b>${esc(dur(t.endedAt-t.startedAt))}</b>`:t.status==='taken'?`<b data-t0="${t.startedAt}">${clock(Date.now()-t.startedAt)}</b>`:'—'}</td><td style="white-space:nowrap">${k==='a'?`<button class="btn sec dbtn" data-ed="${t.id}">Modifier</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune tâche.</p>'}</div>`}
+const fil=(f,x)=>(f.u==='all'||x.owner===f.u)&&(f.l==='all'||x.line===f.l)&&(f.t==='all'||x.type===f.t);
+const ddiff=(a,b)=>Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/864e5);
+const dayLate=d=>d?ddiff(today(),d):0;
+const lateH=h=>h.dueDate?ddiff(new Date(h.endedAt).toISOString().slice(0,10),h.dueDate):0;
+const lateFmt=n=>n>=1?`<span class="late">Oui (${n}J)</span>`:'Non';
+const lateTxt=d=>{if(!d)return'Non';const n=Math.round((new Date(today()+'T12:00:00')-new Date(d+'T12:00:00'))/864e5);return n>=1?`<span class="late">Oui (${n}J)</span>`:'Non'};
+function renderAdmin(){
+ const rows=tasks.filter(t=>fil(af,t)&&(!af.r||dayLate(t.dueDate)>=1)).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
+ $('#al').innerHTML=rows.length?`<table class="ht"><thead><tr><th>Assignée à</th><th>Tâche</th><th>Ligne</th><th>Type</th><th>Retard</th><th>Statut</th><th></th></tr></thead><tbody>${rows.map(t=>`<tr><td>${esc(cap(t.owner))}</td><td>${esc(t.title)}</td><td><span class="tag">${esc(t.line)}</span></td><td><span class="ty ${tc(t)}">${esc(t.type)}</span></td><td>${lateTxt(t.dueDate)}</td><td><span class="st ${t.status}">${t.status==='taken'?'Pris en charge':'Planifiée'}</span></td><td><button class="btn sec dbtn" data-ed="${t.id}">Modifier</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune tâche à afficher.</p>';
+ const hrows=hist.filter(h=>fil(hf,h)&&(!hf.r||lateH(h)>=1)).sort((a,b)=>b.endedAt-a.endedAt);
+ $('#ah').innerHTML=hrows.length?`<table class="ht" style="min-width:900px"><thead><tr><th>Utilisateur</th><th>Tâche</th><th>Ligne</th><th>Type</th><th>Retard</th><th>Date prise en charge</th><th>Date de clôture</th><th>Temps passé</th></tr></thead><tbody>${hrows.map(h=>`<tr><td>${esc(cap(h.owner))}</td><td>${esc(h.title)}</td><td><span class="tag">${esc(h.line)}</span></td><td><span class="ty ${tc(h)}">${esc(h.type)}</span></td><td>${lateFmt(lateH(h))}</td><td>${esc(fdt(h.startedAt))}</td><td>${esc(fdt(h.endedAt))}</td><td><b>${esc(dur(h.endedAt-h.startedAt))}</b></td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune tâche à afficher.</p>';
+ $('#pl').hidden=!!pu;$('#pd').hidden=!pu;if(pu)renderPU();
+ $('#pl').innerHTML=USERS.map(u=>{const a=tasks.filter(t=>t.owner===u),d=hist.filter(h=>h.owner===u),tot=a.length+d.length,pct=tot?Math.round(d.length/tot*100):0,late=a.filter(t=>t.dueDate&&t.dueDate<today()).length;
+  return `<div class="card pu" data-pu="${u}" role="button" tabindex="0"><div class="row" style="margin:0"><h2 style="font-size:16px">${esc(cap(u))}</h2><b style="color:var(--p)">${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="row" style="margin:0"><span class="muted">${d.length} terminée(s) sur ${tot}</span><span class="${late?'late':'muted'}">${late} en retard</span></div></div>`}).join('')}
+function nav(p){page=p;if(p==='perf'){pu=null;renderAdmin()}$$('[data-s]').forEach(s=>s.hidden=s.dataset.s!==p);$$('.nav').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+ $('#ttl').textContent={dashboard:'Vue d’ensemble',adash:'Vue d’ensemble',perf:'Performance',tasks:'Mes tâches',history:'Historique',calendar:'Calendrier',settings:'Paramètres'}[p];menu(false)}
+function menu(o){$('#drawer').classList.toggle('open',o);$('#bd').hidden=!o}
+function dialog(t){edit=t?t.id:null;$('#dt').textContent=t?'Modifier la tâche':'Nouvelle tâche';
+ $('#t0').value=t?t.owner||'':'';$('#t1').value=t?t.title:'';$('#t2').value=t?t.description:'';$('#t3').value=t?t.dueDate:'';$('#t5').value=t?t.line:'';$('#t6').value=t?t.type||'':'';$('#t7').value=t?t.equipment||'':'';$('#t8').value=t?t.tools||'':'';$('#t9').value=t?t.location||'':'';$('#ddel').hidden=!t;$('#dlg').showModal()}
+function details(t){
+ $('#dtl').textContent=t.title;
+ $('#dbody').innerHTML=[['Ligne',`<span class="tag">${esc(t.line)}</span>`],['Équipement',esc(t.equipment||'—')],['Outils nécessaires',esc(t.tools||'—')],['Emplacement dans l’usine',esc(t.location||'—')]].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+ $('#ddlg').showModal()}
+function askDel(id){const t=tasks.find(t=>t.id==id);if(!t)return;delId=id;$('#ctask').textContent=t.title;$('#cown').textContent=cap(t.owner);$('#cwarn').textContent=t.status==='taken'?' Elle est déjà prise en charge : son chrono sera perdu.':'';$('#cdlg').showModal()}
+$('#cno').onclick=()=>$('#cdlg').close();
+$('#cyes').onclick=()=>{tasks=tasks.filter(t=>t.id!=delId);delId=null;$('#cdlg').close();render()};
+let pending=null,pdata=null;
+function askPhoto(t){pending=t;pdata=null;const s=t.status==='planned';$('#ph2').textContent=s?'État actuel de l’équipement':'Preuve de réalisation';$('#pdesc').textContent=s?'Ajoutez une photo (une seule) de l’équipement avant de prendre en charge':'Ajoutez une photo (une seule) pour terminer';$('#pok').textContent=s?'Prendre en charge':'Terminer la tâche';$('#ptask').textContent=t.title;$('#pv').hidden=true;$('#perr').hidden=true;$('#pok').disabled=true;$('#fcam').value='';$('#fgal').value='';$('#pdlg').showModal()}
+function loadPhoto(f){
+ const er=$('#perr');er.hidden=true;
+ if(!f)return;
+ if(!f.type.startsWith('image/')){er.textContent='Ce fichier n’est pas une image.';er.hidden=false;return}
+ if(f.size>15*1024*1024){er.textContent='Image trop lourde (15 Mo maximum).';er.hidden=false;return}
+ const img=new Image(),u=URL.createObjectURL(f);
+ img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);pdata=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(u);$('#pv').src=pdata;$('#pv').hidden=false;$('#pok').disabled=false};
+ img.onerror=()=>{er.textContent='Impossible de lire cette image.';er.hidden=false;URL.revokeObjectURL(u)};
+ img.src=u}
+$('#bcam').onclick=()=>$('#fcam').click();
+$('#bgal').onclick=()=>$('#fgal').click();
+$('#fcam').onchange=e=>loadPhoto(e.target.files[0]);
+$('#fgal').onchange=e=>loadPhoto(e.target.files[0]);
+$('#pcx').onclick=()=>$('#pdlg').close();
+$('#pok').onclick=()=>{if(!pending||!pdata)return;const t=pending;
+ if(t.status==='planned'){t.status='taken';t.startedAt=Date.now();t.photoStart=pdata}
+ else{t.endedAt=Date.now();t.photoEnd=pdata;hist.unshift({id:t.id,owner:t.owner,type:t.type,line:t.line,title:t.title,dueDate:t.dueDate,startedAt:t.startedAt,endedAt:t.endedAt,photoStart:t.photoStart,photoEnd:t.photoEnd});tasks=tasks.filter(x=>x!==t)}
+ $('#pdlg').close();render()};
+$('#vcx').onclick=()=>$('#vdlg').close();
+$('#dcx').onclick=()=>$('#ddlg').close();
+$('#lf').addEventListener('submit',e=>{e.preventDefault();const n=$('#id').value.trim().toLowerCase();if(n!=='admin'&&!USERS.includes(n)){$('#lerr').textContent='Identifiant inconnu.';$('#lerr').hidden=false;return}$('#lerr').hidden=true;me=n;role=n==='admin'?'admin':'user';
+ $('#login').hidden=true;$('#app').hidden=false;const dn=cap(n);$('#wn').textContent=dn;$('#wa').textContent=dn;$('#si').textContent=dn;$('#av').textContent=dn[0];$('#sr').textContent=role==='admin'?'Administrateur':'Utilisateur';const ADM=['adash','perf'];$$('.nav[data-p]').forEach(b=>{b.hidden=role==='admin'?!ADM.includes(b.dataset.p):ADM.includes(b.dataset.p)});$('#out2').hidden=role!=='admin';nav(role==='admin'?'adash':'dashboard');render()});
+$('#tf').addEventListener('submit',e=>{e.preventDefault();
+ const d={owner:$('#t0').value,title:$('#t1').value.trim(),description:$('#t2').value.trim(),dueDate:$('#t3').value,line:$('#t5').value,type:$('#t6').value,equipment:$('#t7').value.trim(),tools:$('#t8').value.trim(),location:$('#t9').value.trim()};
+ if(!d.title)return;
+ if(edit)Object.assign(tasks.find(t=>t.id===edit),d);else tasks.push({id:nid++,status:'planned',...d});
+ $('#dlg').close();render()});
+$('#cx').onclick=()=>$('#dlg').close();
+$('#ddel').onclick=()=>{$('#dlg').close();askDel(edit)};
+[['1',af],['2',hf]].forEach(([k,f])=>{$('#fu'+k).onchange=e=>{f.u=e.target.value;render()};$('#fl'+k).onchange=e=>{f.l=e.target.value;render()};$('#ft'+k).onchange=e=>{f.t=e.target.value;render()};$('#fr'+k).onchange=e=>{f.r=e.target.checked;render()}});
+$('#om').onclick=()=>menu(true);$('#bd').onclick=()=>menu(false);
+$('#ln').onchange=e=>{line=e.target.value;render()};
+const logout=()=>{pu=null;line='all';$('#ln').value='all';me=null;role=null;menu(false);$('#app').hidden=true;$('#login').hidden=false};
+$('#out').onclick=logout;$('#out2').onclick=logout;
+document.addEventListener('click',e=>{
+ const g=a=>e.target.closest(a);let x;
+ if(g('[data-new]'))return dialog();
+ if(x=g('[data-p]'))return nav(x.dataset.p);
+ if(x=g('[data-cm]')){const v=+x.dataset.cm;if(v===0){const n=new Date();cy=n.getFullYear();cm=n.getMonth();sel=today()}else{const n=new Date(cy,cm+v,1);cy=n.getFullYear();cm=n.getMonth();const t0=new Date();sel=(cy===t0.getFullYear()&&cm===t0.getMonth())?today():cy+'-'+p2(cm+1)+'-01'}return renderCal()}
+ if(x=g('[data-d]')){sel=x.dataset.d;const d=new Date(sel+'T12:00:00');cy=d.getFullYear();cm=d.getMonth();return renderCal()}
+ if(x=g('[data-f]')){filter=x.dataset.f;$$('.tab').forEach(b=>b.classList.toggle('on',b===x));return render()}
+ if(x=g('[data-tg]')){return askPhoto(tasks.find(t=>t.id==x.dataset.tg))}
+ if(x=g('[data-ph]')){const t=tasks.find(t=>t.id==x.dataset.ph);$('#vimg').src=t.photoStart;return $('#vdlg').showModal()}
+ if(x=g('[data-dt]'))return details(tasks.find(t=>t.id==x.dataset.dt));
+ if(x=g('[data-sub]')){const s=x.dataset.sub;$$('[data-sub]').forEach(b=>b.classList.toggle('on',b===x));$$('[data-sub-p]').forEach(p=>p.hidden=p.dataset.subP!==s);return}
+ if(x=g('[data-pu]')){pu=x.dataset.pu;return render()}
+ if(g('[data-pback]')){pu=null;return render()}
+ if(x=g('[data-ed]'))return dialog(tasks.find(t=>t.id==x.dataset.ed));
+ if(x=g('[data-dl]'))return askDel(x.dataset.dl);
+});
+</script>
+</body>
+</html>
