@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Siyana-CBGS</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#20243a;background:#f5f6fb;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}.wrap{max-width:1050px;margin:auto;padding:24px}.card{background:white;border:1px solid #e5e7ef;border-radius:14px;padding:20px;margin:14px 0}.login{max-width:420px;margin:10vh auto}.login h1{margin-top:0}.field{display:grid;gap:6px;margin:12px 0}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dbe5;border-radius:8px;padding:10px;background:white}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row.space{justify-content:space-between}.btn{border:0;border-radius:8px;padding:10px 14px;background:#6857dc;color:white;font-weight:650}.btn.secondary{background:#eeecfb;color:#5141bd}.btn.danger{background:#bd3948}.muted{color:#74798c}.error{color:#b42332}.task{border-top:1px solid #eceef4;padding:14px 0}.task:first-child{border-top:0}.task h3{margin:0 0 6px}.badge{display:inline-block;background:#eeecfb;color:#5141bd;border-radius:5px;padding:3px 7px;font-size:12px;margin:2px}.tabs{display:flex;gap:8px;margin:12px 0}.tabs button.active{background:#5141bd;color:white}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}dialog{border:0;border-radius:14px;width:min(560px,calc(100% - 24px));padding:22px;box-shadow:0 12px 48px #0003}dialog::backdrop{background:#12132288}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}img.photo{width:54px;height:54px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-left:8px}small{color:#74798c}@media(max-width:650px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.card{padding:16px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section id="login" class="card login">
+      <h1>Siyana-CBGS</h1><p class="muted">Sign in to view and manage maintenance tasks.</p>
+      <form id="loginForm">
+        <label class="field">Username<input id="identifier" autocomplete="username" required></label>
+        <label class="field">Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <p id="loginError" class="error" role="alert"></p>
+        <button class="btn" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="app" class="hidden">
+      <header class="card row space"><div><h1 style="margin:0">Siyana-CBGS</h1><small id="who"></small></div><div class="row"><button id="exportBtn" class="btn secondary hidden">Export Excel</button><button id="logoutBtn" class="btn secondary">Log out</button></div></header>
+      <div id="appError" class="error" role="alert"></div>
+      <section id="adminPanel" class="card hidden">
+        <div class="row space"><h2>Tasks</h2><button id="newTask" class="btn">＋ New task</button></div>
+        <div id="adminTasks"></div>
+      </section>
+      <section id="userPanel" class="card hidden">
+        <h2>My tasks</h2><div id="myTasks"></div>
+      </section>
+      <section class="card"><h2>History</h2><div id="history"></div></section>
+      <section class="card"><h2>Change password</h2>
+        <form id="passwordForm" class="grid"><label class="field">Current password<input id="currentPassword" type="password" required></label><label class="field">New password (at least 12 characters)<input id="nextPassword" type="password" minlength="12" required></label><div><button class="btn secondary">Update password</button></div></form>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="taskDialog">
+    <form id="taskForm">
+      <h2 id="dialogTitle">New task</h2><input id="taskId" type="hidden">
+      <label class="field">Assigned to<select id="owner" required><option value="">Choose a user</option><option>aitmoulid</option><option>omar</option><option>abdessamad</option><option>taib</option><option>hicham</option></select></label>
+      <label class="field">Title<input id="title" maxlength="120" required></label>
+      <label class="field">Description<textarea id="description" maxlength="1000"></textarea></label>
+      <div class="grid"><label class="field">Line<select id="line" required><option value="">Choose</option><option>RGB2</option><option>PET</option></select></label><label class="field">Type<select id="type" required><option value="">Choose</option><option>Électrique</option><option>Mécanique</option></select></label></div>
+      <label class="field">Equipment<input id="equipment" maxlength="120" required></label>
+      <label class="field">Tools required<textarea id="tools" maxlength="300" required></textarea></label>
+      <label class="field">Location<input id="location" maxlength="160" required></label>
+      <label class="field">Planned date<input id="dueDate" type="date" required></label>
+      <p id="taskError" class="error" role="alert"></p>
+      <div class="actions"><button type="button" id="cancelTask" class="btn secondary">Cancel</button><button class="btn">Save task</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="photoDialog">
+    <form id="photoForm"><h2 id="photoTitle">Task photo</h2><p id="photoHint" class="muted"></p>
+      <label class="field">Choose or take a photo<input id="photoInput" type="file" accept="image/*" capture="environment" required></label>
+      <p id="photoError" class="error" role="alert"></p>
+      <div class="actions"><button type="button" id="cancelPhoto" class="btn secondary">Cancel</button><button class="btn">Upload and save</button></div>
+    </form>
+  </dialog>
+
+  <script>
+  'use strict';
+  const $ = s => document.querySelector(s);
+  let me = null, tasks = [], history = [], photoTask = null;
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function api(url, options = {}) {
+    const response = await fetch(url, { credentials: 'same-origin', ...options, headers: { ...(options.body ? {'Content-Type':'application/json'} : {}), ...(options.headers || {}) } });
+    const type = response.headers.get('content-type') || '';
+    const data = type.includes('application/json') ? await response.json() : null;
+    if (!response.ok) throw new Error(data?.error || `Request failed (${response.status})`);
+    return data;
+  }
+  const post = (url, body) => api(url, {method:'POST', body:JSON.stringify(body)});
+  function showError(text='') { $('#appError').textContent = text; }
+  function setLoggedIn(user) {
+    me = user; $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+    $('#who').textContent = `Signed in as ${user.id} (${user.role})`;
+    const admin = user.role === 'admin'; $('#adminPanel').classList.toggle('hidden', !admin); $('#userPanel').classList.toggle('hidden', admin); $('#exportBtn').classList.toggle('hidden', !admin);
+  }
+  async function loadData() {
+    const [taskData, historyData] = await Promise.all([api('/api/tasks'), api('/api/history')]);
+    tasks = taskData.tasks || []; history = historyData.history || []; render();
+  }
+  function taskMarkup(t, admin) {
+    const status = t.status === 'taken' ? 'In progress' : 'Planned';
+    const controls = admin
+      ? `<button class="btn secondary" data-edit="${esc(t.id)}">Edit</button> <button class="btn danger" data-delete="${esc(t.id)}">Delete</button>`
+      : `<button class="btn" data-do="${esc(t.id)}">${t.status === 'taken' ? 'Finish with photo' : 'Start with photo'}</button>`;
+    return `<article class="task"><div class="row space"><div><h3>${esc(t.title)}</h3><span class="badge">${esc(t.line)}</span><span class="badge">${esc(t.type)}</span><span class="badge">${esc(status)}</span></div><div>${controls}</div></div><p>${esc(t.description || '')}</p><small>Assigned: ${esc(t.owner)} · Due: ${esc(t.dueDate)} · Equipment: ${esc(t.equipment)} · Tools: ${esc(t.tools)} · Location: ${esc(t.location)}</small></article>`;
+  }
+  function render() {
+    $('#adminTasks').innerHTML = me?.role === 'admin' ? (tasks.length ? tasks.map(t => taskMarkup(t,true)).join('') : '<p class="muted">No tasks yet.</p>') : '';
+    const mine = tasks.filter(t => t.owner === me?.id);
+    $('#myTasks').innerHTML = me?.role !== 'admin' ? (mine.length ? mine.map(t => taskMarkup(t,false)).join('') : '<p class="muted">No tasks assigned to you.</p>') : '';
+    $('#history').innerHTML = history.length ? history.slice().sort((a,b)=>(b.endedAt||0)-(a.endedAt||0)).map(h => `<article class="task"><h3>${esc(h.title)}</h3><span class="badge">${esc(h.line)}</span><span class="badge">${esc(h.type)}</span><p>${esc(h.description || '')}</p><small>Assigned: ${esc(h.owner)} · Planned: ${esc(h.dueDate)} · Completed: ${h.endedAt ? esc(new Date(h.endedAt).toLocaleString()) : ''}</small><div>${h.hasStart ? `<img class="photo" alt="Start photo" src="/api/photos/${encodeURIComponent(h.id)}/start">` : ''}${h.hasEnd ? `<img class="photo" alt="Completion photo" src="/api/photos/${encodeURIComponent(h.id)}/end">` : ''}</div></article>`).join('') : '<p class="muted">No completed tasks yet.</p>';
+  }
+  function openTask(t=null) {
+    $('#taskError').textContent = ''; $('#taskForm').reset(); $('#taskId').value = t?.id || ''; $('#dialogTitle').textContent = t ? 'Edit task' : 'New task';
+    for (const key of ['owner','title','description','line','type','equipment','tools','location','dueDate']) if (t) $('#'+key).value = t[key] || '';
+    $('#taskDialog').showModal();
+  }
+  $('#newTask').addEventListener('click', () => openTask());
+  $('#cancelTask').addEventListener('click', () => $('#taskDialog').close());
+  $('#taskForm').addEventListener('submit', async e => {
+    e.preventDefault(); $('#taskError').textContent = '';
+    const body = Object.fromEntries(['owner','title','description','line','type','equipment','tools','location','dueDate'].map(k => [k, $('#'+k).value]));
+    try { const id=$('#taskId').value; if (id) await api(`/api/tasks/${encodeURIComponent(id)}`, {method:'PATCH',body:JSON.stringify(body)}); else await post('/api/tasks',body); $('#taskDialog').close(); await loadData(); }
+    catch (err) { $('#taskError').textContent = err.message; }
+  });
+  document.addEventListener('click', async e => {
+    const edit = e.target.closest('[data-edit]'), del = e.target.closest('[data-delete]'), action = e.target.closest('[data-do]');
+    try {
+      if (edit) { const t=tasks.find(x=>x.id===edit.dataset.edit); if(t) openTask(t); }
+      if (del && confirm('Delete this task?')) { await api(`/api/tasks/${encodeURIComponent(del.dataset.delete)}`,{method:'DELETE'}); await loadData(); }
+      if (action) { photoTask=tasks.find(t=>t.id===action.dataset.do); if (!photoTask) return; $('#photoTitle').textContent=photoTask.status==='taken'?'Finish task':'Start task'; $('#photoHint').textContent=photoTask.status==='taken'?'Add a completion photo.':'Add a photo before starting.'; $('#photoError').textContent=''; $('#photoDialog').showModal(); }
+    } catch(err) { showError(err.message); }
+  });
+  $('#cancelPhoto').addEventListener('click',()=>$('#photoDialog').close());
+  async function jpegData(file) {
+    const image = await createImageBitmap(file); const scale=Math.min(1,1280/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas'); canvas.width=Math.round(image.width*scale); canvas.height=Math.round(image.height*scale); canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+    let quality=.82, blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',quality));
+    while(blob && blob.size>1.8*1024*1024 && quality>.35){quality-=.1;blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',quality));}
+    if(!blob || blob.size>2*1024*1024) throw new Error('Photo could not be compressed below the 2 MB limit.');
+    return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read photo.'));reader.readAsDataURL(blob);});
+  }
+  $('#photoForm').addEventListener('submit',async e=>{
+    e.preventDefault(); $('#photoError').textContent=''; const file=$('#photoInput').files[0]; if(!file||!photoTask)return;
+    try { const photo=await jpegData(file); const action=photoTask.status==='taken'?'finish':'start'; await post(`/api/tasks/${encodeURIComponent(photoTask.id)}/${action}`,{photo}); $('#photoDialog').close(); $('#photoForm').reset(); await loadData(); }
+    catch(err){$('#photoError').textContent=err.message;}
+  });
+  $('#loginForm').addEventListener('submit',async e=>{
+    e.preventDefault(); $('#loginError').textContent='';
+    try { const result=await post('/api/login',{identifier:$('#identifier').value.trim(),password:$('#password').value}); setLoggedIn(result.user); $('#password').value=''; await loadData(); }
+    catch(err){$('#loginError').textContent=err.message;}
+  });
+  $('#logoutBtn').addEventListener('click',async()=>{try{await post('/api/logout',{});}catch{} me=null;tasks=[];history=[];$('#app').classList.add('hidden');$('#login').classList.remove('hidden');});
+  $('#exportBtn').addEventListener('click',()=>{window.location.href='/api/export.xlsx';});
+  $('#passwordForm').addEventListener('submit',async e=>{e.preventDefault();showError('');try{await post('/api/password',{current:$('#currentPassword').value,next:$('#nextPassword').value});$('#passwordForm').reset();alert('Password updated.');}catch(err){showError(err.message);}});
+  (async()=>{try{const result=await api('/api/me');setLoggedIn(result.user);await loadData();}catch(err){if(err.message!=='Veuillez vous connecter.')showError(err.message);}})();
+  </script>
+</body>
+</html>
