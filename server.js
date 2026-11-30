@@ -245,7 +245,7 @@ function serveStatic(req, res, url) {
       const headers = {
         'Content-Type': MIME[path.extname(selected)] || 'application/octet-stream', 'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fonts.gstatic.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fonts.gstatic.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
       };
       if (isHttps(req)) headers['Strict-Transport-Security'] = 'max-age=15552000';
       res.writeHead(200, headers);
@@ -258,7 +258,7 @@ function serveStatic(req, res, url) {
       const headers = {
         'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fonts.gstatic.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fonts.gstatic.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
       };
       if (isHttps(req)) headers['Strict-Transport-Security'] = 'max-age=15552000';
       res.writeHead(200, headers);
