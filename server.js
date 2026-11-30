@@ -13,6 +13,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data
 const PHOTO_DIR = path.join(DATA_DIR, 'photos');
 const DB_FILE = path.join(DATA_DIR, 'app-data.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const LEGACY_INDEX = path.join(__dirname, 'siyana.html');
 const COOKIE = 'prevcbgs_session';
 const SESSION_MS = Number(process.env.SESSION_HOURS || 12) * 3600e3;
 const USERS = ['aitmoulid', 'omar', 'abdessamad', 'taib', 'hicham'];
@@ -155,7 +156,6 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
 
-  // L'admin voit tout ; un utilisateur ne voit que ses tâches.
   if (m === 'GET' && p === '/api/tasks') return send(res, 200, { tasks: admin ? db.tasks : db.tasks.filter(t => t.owner === user.id) });
   if (m === 'GET' && p === '/api/history') return send(res, 200, { history: admin ? db.history : db.history.filter(h => h.owner === user.id) });
 
@@ -230,7 +230,7 @@ async function api(req, res, url) {
 }
 
 // ---------- Fichiers statiques ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Méthode non autorisée.' });
   let rel;
@@ -238,16 +238,41 @@ function serveStatic(req, res, url) {
   if (rel === '/') rel = '/index.html';
   const file = path.resolve(PUBLIC_DIR, `.${rel}`);
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 404, { error: 'Introuvable.' });
+
+  const sendFile = (selected) => {
+    fs.readFile(selected, (err, buf) => {
+      if (err) return send(res, 404, { error: 'Introuvable.' });
+      const headers = {
+        'Content-Type': MIME[path.extname(selected)] || 'application/octet-stream', 'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fonts.gstatic.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      };
+      if (isHttps(req)) headers['Strict-Transport-Security'] = 'max-age=15552000';
+      res.writeHead(200, headers);
+      res.end(req.method === 'HEAD' ? undefined : buf);
+    });
+  };
+
   fs.readFile(file, (err, buf) => {
-    if (err) return send(res, 404, { error: 'Introuvable.' });
-    const headers = {
-      'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache',
-      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
-    };
-    if (isHttps(req)) headers['Strict-Transport-Security'] = 'max-age=15552000';
-    res.writeHead(200, headers);
-    res.end(req.method === 'HEAD' ? undefined : buf);
+    if (!err) {
+      const headers = {
+        'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://fonts.gstatic.com; connect-src 'self'; font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      };
+      if (isHttps(req)) headers['Strict-Transport-Security'] = 'max-age=15552000';
+      res.writeHead(200, headers);
+      res.end(req.method === 'HEAD' ? undefined : buf);
+      return;
+    }
+
+    // Compatibility fallback for repositories that keep the former frontend as siyana.html.
+    if (rel === '/index.html' && fs.existsSync(LEGACY_INDEX)) return sendFile(LEGACY_INDEX);
+    if (rel === '/siyana.html') {
+      const legacy = LEGACY_INDEX;
+      if (fs.existsSync(legacy)) return sendFile(legacy);
+    }
+    return send(res, 404, { error: 'Introuvable.' });
   });
 }
 
