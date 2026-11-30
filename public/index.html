@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Siyana-CBGS</title>
   <style>
-    :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#20243a;background:#f5f6fb;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}.wrap{max-width:1050px;margin:auto;padding:24px}.card{background:white;border:1px solid #e5e7ef;border-radius:14px;padding:20px;margin:14px 0}.login{max-width:420px;margin:10vh auto}.login h1{margin-top:0}.field{display:grid;gap:6px;margin:12px 0}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dbe5;border-radius:8px;padding:10px;background:white}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row.space{justify-content:space-between}.btn{border:0;border-radius:8px;padding:10px 14px;background:#6857dc;color:white;font-weight:650}.btn.secondary{background:#eeecfb;color:#5141bd}.btn.danger{background:#bd3948}.muted{color:#74798c}.error{color:#b42332}.task{border-top:1px solid #eceef4;padding:14px 0}.task:first-child{border-top:0}.task h3{margin:0 0 6px}.badge{display:inline-block;background:#eeecfb;color:#5141bd;border-radius:5px;padding:3px 7px;font-size:12px;margin:2px}.tabs{display:flex;gap:8px;margin:12px 0}.tabs button.active{background:#5141bd;color:white}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}dialog{border:0;border-radius:14px;width:min(560px,calc(100% - 24px));padding:22px;box-shadow:0 12px 48px #0003}dialog::backdrop{background:#12132288}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}img.photo{width:54px;height:54px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-left:8px}small{color:#74798c}@media(max-width:650px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.card{padding:16px}}
+    :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#20243a;background:#f5f6fb;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}.wrap{max-width:1050px;margin:auto;padding:24px}.card{background:white;border:1px solid #e5e7ef;border-radius:14px;padding:20px;margin:14px 0}.login{max-width:420px;margin:10vh auto}.login h1{margin-top:0}.field{display:grid;gap:6px;margin:12px 0}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dbe5;border-radius:8px;padding:10px;background:white}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row.space{justify-content:space-between}.btn{border:0;border-radius:8px;padding:10px 14px;background:#6857dc;color:white;font-weight:650}.btn.secondary{background:#eeecfb;color:#5141bd}.btn.danger{background:#bd3948}.muted{color:#74798c}.error{color:#b42332}.task{border-top:1px solid #eceef4;padding:14px 0}.task:first-child{border-top:0}.task h3{margin:0 0 6px}.badge{display:inline-block;background:#eeecfb;color:#5141bd;border-radius:5px;padding:3px 7px;font-size:12px;margin:2px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.progress-track{height:12px;background:#e8e9f1;border-radius:99px;overflow:hidden;margin:12px 0 8px}.progress-fill{height:100%;width:100%;background:#61b99d;border-radius:inherit;transition:width .25s ease}.progress-label{font-size:14px;font-weight:700;color:#5141bd}dialog{border:0;border-radius:14px;width:min(560px,calc(100% - 24px));padding:22px;box-shadow:0 12px 48px #0003}dialog::backdrop{background:#12132288}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}img.photo{width:54px;height:54px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-left:8px}small{color:#74798c}@media(max-width:650px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.card{padding:16px}}
   </style>
 </head>
 <body>
@@ -27,13 +27,15 @@
         <div class="row space"><h2>Tasks</h2><button id="newTask" class="btn">＋ New task</button></div>
         <div id="adminTasks"></div>
       </section>
-      <section id="userPanel" class="card hidden">
-        <h2>My tasks</h2><div id="myTasks"></div>
+      <section id="userPanel" class="hidden">
+        <section class="card" aria-labelledby="progressHeading">
+          <div class="row space"><h2 id="progressHeading">My progress</h2><span id="progressPercent" class="progress-label">100%</span></div>
+          <div class="progress-track" role="progressbar" aria-label="Task completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="progressFill" class="progress-fill"></div></div>
+          <small id="progressCaption">No tasks assigned — progress is complete.</small>
+        </section>
+        <section class="card"><h2>My tasks</h2><div id="myTasks"></div></section>
       </section>
       <section class="card"><h2>History</h2><div id="history"></div></section>
-      <section class="card"><h2>Change password</h2>
-        <form id="passwordForm" class="grid"><label class="field">Current password<input id="currentPassword" type="password" required></label><label class="field">New password (at least 12 characters)<input id="nextPassword" type="password" minlength="12" required></label><div><button class="btn secondary">Update password</button></div></form>
-      </section>
     </section>
   </main>
 
@@ -95,6 +97,15 @@
     $('#adminTasks').innerHTML = me?.role === 'admin' ? (tasks.length ? tasks.map(t => taskMarkup(t,true)).join('') : '<p class="muted">No tasks yet.</p>') : '';
     const mine = tasks.filter(t => t.owner === me?.id);
     $('#myTasks').innerHTML = me?.role !== 'admin' ? (mine.length ? mine.map(t => taskMarkup(t,false)).join('') : '<p class="muted">No tasks assigned to you.</p>') : '';
+    if (me?.role !== 'admin') {
+      const completed = history.filter(h => h.owner === me?.id).length;
+      const total = mine.length + completed;
+      const percent = total === 0 ? 100 : Math.round(completed / total * 100);
+      $('#progressPercent').textContent = `${percent}%`;
+      $('#progressFill').style.width = `${percent}%`;
+      $('#progressFill').parentElement.setAttribute('aria-valuenow', String(percent));
+      $('#progressCaption').textContent = total === 0 ? 'No tasks assigned — progress is complete.' : `${completed} of ${total} assigned task${total === 1 ? '' : 's'} completed.`;
+    }
     $('#history').innerHTML = history.length ? history.slice().sort((a,b)=>(b.endedAt||0)-(a.endedAt||0)).map(h => `<article class="task"><h3>${esc(h.title)}</h3><span class="badge">${esc(h.line)}</span><span class="badge">${esc(h.type)}</span><p>${esc(h.description || '')}</p><small>Assigned: ${esc(h.owner)} · Planned: ${esc(h.dueDate)} · Completed: ${h.endedAt ? esc(new Date(h.endedAt).toLocaleString()) : ''}</small><div>${h.hasStart ? `<img class="photo" alt="Start photo" src="/api/photos/${encodeURIComponent(h.id)}/start">` : ''}${h.hasEnd ? `<img class="photo" alt="Completion photo" src="/api/photos/${encodeURIComponent(h.id)}/end">` : ''}</div></article>`).join('') : '<p class="muted">No completed tasks yet.</p>';
   }
   function openTask(t=null) {
@@ -139,8 +150,7 @@
   });
   $('#logoutBtn').addEventListener('click',async()=>{try{await post('/api/logout',{});}catch{} me=null;tasks=[];history=[];$('#app').classList.add('hidden');$('#login').classList.remove('hidden');});
   $('#exportBtn').addEventListener('click',()=>{window.location.href='/api/export.xlsx';});
-  $('#passwordForm').addEventListener('submit',async e=>{e.preventDefault();showError('');try{await post('/api/password',{current:$('#currentPassword').value,next:$('#nextPassword').value});$('#passwordForm').reset();alert('Password updated.');}catch(err){showError(err.message);}});
-  (async()=>{try{const result=await api('/api/me');setLoggedIn(result.user);await loadData();}catch(err){if(err.message!=='Veuillez vous connecter.')showError(err.message);}})();
+  (async()=>{try{const result=await api('/api/me');setLoggedIn(result.user);await loadData();}catch(err){if(err.message!=='Please sign in.')showError(err.message);}})();
   </script>
 </body>
 </html>
