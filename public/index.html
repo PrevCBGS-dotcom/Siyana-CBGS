@@ -90,6 +90,19 @@ $('#page').addEventListener('click',async e=>{const target=e.target.closest('but
   }
 });
 setInterval(tickTimers,1000);
-(async()=>{try{const d=await api('/api/me');setLoggedIn(d.user);await loadData()}catch(err){if(!['Please sign in.','Veuillez vous connecter.'].includes(err.message))showError(err.message)}})();
+(async()=>{
+  try {
+    const d = await api('/api/me');
+    setLoggedIn(d.user);
+    restorePage(d.user);
+    await loadData();
+  } catch (err) {
+    if (!['Please sign in.', 'Veuillez vous connecter.'].includes(err.message)) {
+      showError(err.message);
+    }
+  } finally {
+    document.body.classList.add('ready');
+  }
+})();
 </script>
 </body></html>
