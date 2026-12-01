@@ -158,7 +158,17 @@ $('#page').addEventListener('click',async e=>{const target=e.target.closest('but
     $('#photoError').textContent = err.message;
   }
 });
-setInterval(tickTimers,1000);
+$('#page').addEventListener('change', event => {
+  const filter = event.target.dataset.taskFilter;
+  if (!filter) return;
+
+  taskFilters[filter] = filter === 'lateOnly'
+    ? event.target.checked
+    : event.target.value;
+
+  renderPage();
+});
+  setInterval(tickTimers,1000);
 (async()=>{
   try {
     const d = await api('/api/me');
