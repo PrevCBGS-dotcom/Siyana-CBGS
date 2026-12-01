@@ -1,69 +1,210 @@
 'use strict';
-// Export Excel (.xlsx) sans dépendance : feuilles « Tâches en cours » et « Historique ».
+// Excel workbook exporter: one worksheet per task status, with photos embedded in cells.
+const fs = require('node:fs');
+const path = require('node:path');
 const zlib = require('node:zlib');
-const TZ = 'Africa/Casablanca';
 
-const T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+const TZ = 'Africa/Casablanca';
+const TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+const crc32 = buffer => {
+  let crc = 0xFFFFFFFF;
+  for (const byte of buffer) crc = TABLE[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+};
 
 function zip(files) {
-  const out = [], cd = [];
-  let off = 0;
-  for (const f of files) {
-    const name = Buffer.from(f.name), raw = Buffer.from(f.data, 'utf8'), def = zlib.deflateRawSync(raw), crc = crc32(raw);
-    const lh = Buffer.alloc(30);
-    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(8, 8);
-    lh.writeUInt16LE(0x21, 12); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(def.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(name.length, 26);
-    out.push(lh, name, def);
-    const ch = Buffer.alloc(46);
-    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(8, 10);
-    ch.writeUInt16LE(0x21, 14); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(def.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
-    cd.push(ch, name);
-    off += 30 + name.length + def.length;
+  const local = [], central = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.name, 'utf8');
+    const raw = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data, 'utf8');
+    const compressed = zlib.deflateRawSync(raw);
+    const crc = crc32(raw);
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0x0800, 6);
+    localHeader.writeUInt16LE(8, 8);
+    localHeader.writeUInt16LE(0x21, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(compressed.length, 18);
+    localHeader.writeUInt32LE(raw.length, 22);
+    localHeader.writeUInt16LE(name.length, 26);
+    local.push(localHeader, name, compressed);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0x0800, 8);
+    centralHeader.writeUInt16LE(8, 10);
+    centralHeader.writeUInt16LE(0x21, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(compressed.length, 20);
+    centralHeader.writeUInt32LE(raw.length, 24);
+    centralHeader.writeUInt16LE(name.length, 28);
+    centralHeader.writeUInt32LE(offset, 42);
+    central.push(centralHeader, name);
+    offset += localHeader.length + name.length + compressed.length;
   }
-  const cdb = Buffer.concat(cd), eo = Buffer.alloc(22);
-  eo.writeUInt32LE(0x06054b50, 0); eo.writeUInt16LE(files.length, 8); eo.writeUInt16LE(files.length, 10); eo.writeUInt32LE(cdb.length, 12); eo.writeUInt32LE(off, 16);
-  return Buffer.concat([...out, cdb, eo]);
+
+  const centralBuffer = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBuffer.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, centralBuffer, end]);
 }
 
-const x = v => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const col = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };
+const xml = value => String(value ?? '')
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+  .replace(/[&<>\"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[character]));
+const columnName = index => {
+  let name = '';
+  for (index++; index > 0; index = Math.floor((index - 1) / 26)) name = String.fromCharCode(65 + ((index - 1) % 26)) + name;
+  return name;
+};
+const day = milliseconds => new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date(milliseconds));
+const dateTime = value => {
+  if (!value) return '';
+  const date = typeof value === 'number' ? new Date(value) : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).format(date);
+};
+const cap = value => {
+  const text = String(value ?? '');
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+};
+const elapsedMinutes = (start, end) => start && end ? Math.max(0, Math.round((Number(end) - Number(start)) / 60000)) : 0;
+const elapsedText = minutes => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+const lateDays = (dueDate, end = Date.now()) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dueDate || ''))) return 0;
+  const due = Date.parse(`${dueDate}T00:00:00Z`);
+  const actual = Date.parse(`${day(end)}T00:00:00Z`);
+  return Number.isFinite(due) && Number.isFinite(actual) ? Math.max(0, Math.floor((actual - due) / 86400000)) : 0;
+};
 
-function sheet(header, rows, widths) {
-  const all = [header, ...rows];
-  const cell = (v, r, c) => {
-    const ref = col(c) + (r + 1);
-    if (typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`;
-    return `<c r="${ref}" t="inlineStr"${r === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
-  };
-  const data = all.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => cell(v, r, c)).join('')}</row>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData><autoFilter ref="A1:${col(header.length - 1)}${all.length}"/></worksheet>`;
+const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+function worksheet(header, rows, widths, images) {
+  const allRows = [header, ...rows];
+  const cols = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('');
+  const sheetRows = allRows.map((row, rowIndex) => {
+    const cells = row.map((value, columnIndex) => {
+      const ref = `${columnName(columnIndex)}${rowIndex + 1}`;
+      if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${ref}"><v>${value}</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${rowIndex === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${xml(value)}</t></is></c>`;
+    }).join('');
+    const height = rowIndex > 0 && images.some(image => image.row === rowIndex) ? ' ht="62" customHeight="1"' : '';
+    return `<row r="${rowIndex + 1}"${height}>${cells}</row>`;
+  }).join('');
+  const drawing = images.length ? '<drawing r:id="rIdDrawing"/>' : '';
+  const sheetXml = `${HEAD}<worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="A1:${columnName(header.length - 1)}${Math.max(1, allRows.length)}"/>${drawing}</worksheet>`;
+  if (!images.length) return { sheetXml };
+
+  const anchors = images.map((image, index) => {
+    const col = image.kind === 'start' ? header.length - 2 : header.length - 1;
+    const row = image.row;
+    return `<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="1047750" cy="590550"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${index + 1}" name="Photo ${index + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${index + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+  }).join('');
+  const drawingXml = `${HEAD}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL_NS}">${anchors}</xdr:wsDr>`;
+  const drawingRels = `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${images.map((image, index) => `<Relationship Id="rId${index + 1}" Type="${REL_NS}/image" Target="../media/image${image.mediaId}.jpg"/>`).join('')}</Relationships>`;
+  const worksheetRels = `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdDrawing" Type="${REL_NS}/drawing" Target="../drawings/drawing${images.sheetId}.xml"/></Relationships>`;
+  return { sheetXml, drawingXml, drawingRels, worksheetRels };
 }
 
-const day = ms => new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date(ms));
-const dateTime = ms => (ms ? new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ms)) : '');
-const diffDays = (a, b) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 864e5);
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-
-function buildWorkbook({ tasks, history }) {
-  const today = day(Date.now());
-  const sorted = list => [...list].sort((a, b) => a.owner.localeCompare(b.owner) || (a.dueDate || '').localeCompare(b.dueDate || ''));
-  const activeHead = ['Utilisateur', 'Tâche', 'Description', 'Ligne', 'Type', 'Équipement', 'Outils nécessaires', 'Emplacement', 'Date planifiée', 'Statut', 'Date de prise en charge', 'Retard (jours)'];
-  const active = sorted(tasks).map(t => [cap(t.owner), t.title, t.description, t.line, t.type, t.equipment, t.tools, t.location, t.dueDate, t.status === 'taken' ? 'Pris en charge' : 'Planifiée', dateTime(t.startedAt), Math.max(0, diffDays(today, t.dueDate))]);
-  const histHead = ['Utilisateur', 'Tâche', 'Description', 'Ligne', 'Type', 'Équipement', 'Outils nécessaires', 'Emplacement', 'Date planifiée', 'Date de prise en charge', 'Date de clôture', 'Temps passé (minutes)', 'Temps passé (h min)', 'Retard (jours)'];
-  const done = sorted(history).map(h => {
-    const min = Math.max(0, Math.round((h.endedAt - h.startedAt) / 60000));
-    return [cap(h.owner), h.title, h.description, h.line, h.type, h.equipment, h.tools, h.location, h.dueDate, dateTime(h.startedAt), dateTime(h.endedAt), min, `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`, Math.max(0, diffDays(day(h.endedAt), h.dueDate))];
-  });
-  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  return zip([
-    { name: '[Content_Types].xml', data: `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
-    { name: '_rels/.rels', data: `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `${H}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="Tâches en cours" sheetId="1" r:id="rId1"/><sheet name="Historique" sheetId="2" r:id="rId2"/></sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', data: `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
-    { name: 'xl/styles.xml', data: `${H}<styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
-    { name: 'xl/worksheets/sheet1.xml', data: sheet(activeHead, active, [14, 34, 30, 8, 12, 28, 30, 30, 14, 16, 20, 14]) },
-    { name: 'xl/worksheets/sheet2.xml', data: sheet(histHead, done, [14, 34, 30, 8, 12, 28, 30, 30, 14, 20, 20, 20, 18, 14]) },
-  ]);
+function getPhoto(id, kind) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ''))) return null;
+  const dataDir = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
+  try {
+    const photo = fs.readFileSync(path.join(dataDir, 'photos', `${id}-${kind}.jpg`));
+    return photo.length >= 4 && photo[0] === 0xff && photo[1] === 0xd8 && photo[2] === 0xff ? photo : null;
+  } catch { return null; }
 }
+
+function buildWorkbook({ tasks = [], history = [] }) {
+  const headers = [
+    'Utilisateur', 'Tâche', 'Description', 'Ligne', 'Type', 'Équipement', 'Outils nécessaires', 'Emplacement',
+    'Date planifiée', 'Statut', 'Date de création', 'Début intervention', 'Retard (jours)',
+    'Commentaire prise en charge', 'Durée', 'Photo Avant intervention', 'Photo Après intervention',
+  ];
+  const widths = [16, 34, 42, 12, 16, 26, 34, 28, 16, 18, 22, 22, 15, 36, 20, 22, 22];
+  const sortByOwnerAndDueDate = list => [...list].sort((a, b) => String(a.owner || '').localeCompare(String(b.owner || '')) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+  const media = [];
+  const sheets = [
+    { name: 'Action planifiée', tasks: sortByOwnerAndDueDate(tasks.filter(task => task.status !== 'taken')), kind: 'planned' },
+    { name: 'Action en cours', tasks: sortByOwnerAndDueDate(tasks.filter(task => task.status === 'taken')), kind: 'active' },
+    { name: 'Action clôturée', tasks: sortByOwnerAndDueDate(history), kind: 'closed' },
+  ];
+  const parts = [];
+
+  for (let sheetIndex = 0; sheetIndex < sheets.length; sheetIndex++) {
+    const current = sheets[sheetIndex];
+    const images = [];
+    const rows = current.tasks.map((task, index) => {
+      const closed = current.kind === 'closed';
+      const started = Number(task.startedAt) || 0;
+      const ended = Number(task.endedAt) || 0;
+      const duration = closed ? elapsedMinutes(started, ended) : current.kind === 'active' ? elapsedMinutes(started, Date.now()) : 0;
+      const recordId = task.id;
+      const excelRow = index + 1;
+      for (const [kind, fieldIndex] of [['start', headers.length - 2], ['end', headers.length - 1]]) {
+        const photo = getPhoto(recordId, kind);
+        if (photo) {
+          const mediaId = media.length + 1;
+          media.push({ mediaId, data: photo });
+          images.push({ kind, row: excelRow, mediaId });
+        }
+      }
+      return [
+        cap(task.owner), task.title || '', task.description || '', task.line || '', task.type || '', task.equipment || '',
+        task.tools || '', task.location || '', task.dueDate || '', closed ? 'Clôturée' : current.kind === 'active' ? 'En cours' : 'Planifiée',
+        dateTime(task.createdAt), dateTime(task.startedAt), lateDays(task.dueDate, closed ? (ended || Date.now()) : Date.now()),
+        task.startComment || '', closed ? `${duration} min (${elapsedText(duration)})` : current.kind === 'active' ? `${duration} min (${elapsedText(duration)})` : '',
+        getPhoto(recordId, 'start') ? 'Photo intégrée' : 'Non disponible', getPhoto(recordId, 'end') ? 'Photo intégrée' : 'Non disponible',
+      ];
+    });
+    const worksheetImages = images.map(image => ({ ...image, sheetId: sheetIndex + 1 }));
+    const generated = worksheet(headers, rows, widths, worksheetImages);
+    parts.push({ index: sheetIndex + 1, ...generated });
+  }
+
+  const contentOverrides = [1, 2, 3].map(index => `<Override PartName="/xl/worksheets/sheet${index}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+  const drawingOverrides = parts.filter(part => part.drawingXml).map(part => `<Override PartName="/xl/drawings/drawing${part.index}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('');
+  const workbookRelationships = parts.map(part => `<Relationship Id="rId${part.index}" Type="${REL_NS}/worksheet" Target="worksheets/sheet${part.index}.xml"/>`).join('');
+  const sheetEntries = parts.map(part => `<sheet name="${xml(sheets[part.index - 1].name)}" sheetId="${part.index}" r:id="rId${part.index}"/>`).join('');
+  const files = [
+    { name: '[Content_Types].xml', data: `${HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${contentOverrides}${drawingOverrides}</Types>` },
+    { name: '_rels/.rels', data: `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `${HEAD}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets>${sheetEntries}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${workbookRelationships}<Relationship Id="rId4" Type="${REL_NS}/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: `${HEAD}<styleSheet xmlns="${MAIN_NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+  ];
+  for (const part of parts) {
+    files.push({ name: `xl/worksheets/sheet${part.index}.xml`, data: part.sheetXml });
+    if (part.worksheetRels) files.push({ name: `xl/worksheets/_rels/sheet${part.index}.xml.rels`, data: part.worksheetRels });
+    if (part.drawingXml) {
+      files.push({ name: `xl/drawings/drawing${part.index}.xml`, data: part.drawingXml });
+      files.push({ name: `xl/drawings/_rels/drawing${part.index}.xml.rels`, data: part.drawingRels });
+    }
+  }
+  for (const image of media) files.push({ name: `xl/media/image${image.mediaId}.jpg`, data: image.data });
+  return zip(files);
+}
+
 module.exports = { buildWorkbook, day };
