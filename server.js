@@ -208,7 +208,7 @@ async function api(req, res, url) {
       if (action === 'start') {
         if (task.status !== 'planned') return send(res, 409, { error: 'Task already started.' });
         if (!savePhoto(id, 'start', body.photo)) return send(res, 400, { error: 'Invalid JPEG photo (2 MB maximum).' });
-        Object.assign(task, { status: 'taken', startedAt: Date.now(), hasStart: true });
+        Object.assign(task, { status: 'taken', startedAt: Date.now(), hasStart: true, startComment: str(body.comment, 500) });
         save(); return send(res, 200, { task });
       }
       if (task.status !== 'taken') return send(res, 409, { error: 'Task has not been started.' });
