@@ -75,7 +75,11 @@ function dashboard(){if(me.role==='admin'){const taken=tasks.filter(t=>t.status=
 function taskList() {
   const list = me.role === 'admin'
     ? tasks
-    : tasks.filter(task => task.owner === me.id);
+    : tasks.filter(task =>
+        task.owner === me.id &&
+        task.dueDate &&
+        task.dueDate <= todayKey()
+      );
 
   const equipmentOptions = [...new Set(
     list.map(task => task.equipment).filter(Boolean)
