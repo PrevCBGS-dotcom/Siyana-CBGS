@@ -72,21 +72,32 @@ function openDetails(t){const row=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'';$('#d
 function progressCard(userTasks, done) {
   const today = todayKey();
 
-  const activeCounted = userTasks.filter(
-    task => task.dueDate && task.dueDate <= today
-  );
-  const closedCounted = done.filter(
+  // Tâches encore ouvertes qui apparaissent dans « Mes tâches » :
+  // planifiées aujourd'hui ou en retard.
+  const activeTasks = userTasks.filter(
     task => task.dueDate && task.dueDate <= today
   );
 
-  const total = activeCounted.length + closedCounted.length;
-  const completed = closedCounted.length;
+  // Tâches clôturées aujourd'hui qui étaient dues aujourd'hui ou en retard.
+  // Les clôtures des jours précédents ne sont pas comptabilisées.
+  const completedTodayTasks = done.filter(task => {
+    if (!task.endedAt || !task.dueDate || task.dueDate > today) return false;
+
+    const endedDate = new Date(task.endedAt);
+    if (Number.isNaN(endedDate.getTime())) return false;
+
+    const endedKey = `${endedDate.getFullYear()}-${String(endedDate.getMonth() + 1).padStart(2, '0')}-${String(endedDate.getDate()).padStart(2, '0')}`;
+    return endedKey === today;
+  });
+
+  const completed = completedTodayTasks.length;
+  const total = activeTasks.length + completed;
   const pc = total === 0 ? 100 : Math.round(completed / total * 100);
 
   return `<article class="card">
     <div class="progress-head"><h2>Ma progression</h2><b>${pc} %</b></div>
     <div class="progress-track"><div class="progress-fill" style="width:${pc}%"></div></div>
-    <small class="muted">${completed} tâche(s) clôturée(s) sur ${total} tâche(s) prévues aujourd’hui ou en retard.</small>
+    <small class="muted">${completed} tâche(s) réalisée(s) sur ${total} tâche(s) planifiée(s) aujourd’hui ou en retard.</small>
   </article>`;
 }
 function performancePage() {
