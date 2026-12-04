@@ -69,6 +69,20 @@ function taskCard(t,admin=false){const late=isLate(t),status=t.status==='taken'?
   currentPage = allowed.includes(saved) ? saved : 'accueil';
 }  
 function openDetails(t){const row=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'';$('#detailsTitle').innerHTML=esc(t.title)+(isLate(t)?' <span class="badge late">En retard</span>':'');$('#detailsBody').innerHTML=`<dl class="detail-list">${row('Statut',t.status==='taken'?'En cours':'Planifiée')}${row('Assignée à',esc(cap(t.owner)))}${row('Ligne',esc(t.line))}${row('Type',esc(t.type))}${row('Description',esc(t.description))}${row('Équipement',esc(t.equipment))}${row('Outils',esc(t.tools))}${row('Emplacement',esc(t.location))}${row('Échéance',esc(fmtDate(t.dueDate)))}${row('Démarrée le',t.startedAt?esc(new Date(t.startedAt).toLocaleString('fr-FR')):'')}${row('Commentaire',t.startComment?esc(t.startComment):'')}</dl>${t.hasStart?`<div class="detail-photos"><img alt="Photo de début" src="/api/photos/${encodeURIComponent(t.id)}/start"></div>`:''}`;$('#detailsDialog').showModal()}
+function progressCard(userTasks, done) {
+  const today = todayKey();
+  const activeDue = userTasks.filter(task => task.dueDate && task.dueDate <= today).length;
+  const doneDue = done.filter(task => task.dueDate && task.dueDate <= today).length;
+  const pc = percent(activeDue, doneDue);
+
+  return `<article class="card">
+    <div class="progress-head"><h2>Ma progression</h2><b>${pc} %</b></div>
+    <div class="progress-track"><div class="progress-fill" style="width:${pc}%"></div></div>
+    <small class="muted">${activeDue + doneDue
+      ? `${doneDue} tâche(s) terminée(s) sur ${activeDue + doneDue} tâche(s) prévues aujourd’hui ou en retard.`
+      : 'Aucune tâche prévue aujourd’hui ou en retard — progression à 100 %.'}</small>
+  </article>`;
+}
 function performancePage() {
   const today = todayKey();
 
@@ -82,27 +96,6 @@ function performancePage() {
     const activeDue = active.filter(task => task.dueDate && task.dueDate <= today).length;
     const doneDue = done.filter(task => task.dueDate && task.dueDate <= today).length;
     const pc = percent(activeDue, doneDue);
-    const late = active.filter(task => isLate(task)).length;
-
-    return `<article class="perf-card">
-      <div class="row row-between"><h3>${esc(cap(u.id))}</h3><b>${pc} %</b></div>
-      <div class="progress-track"><div class="progress-fill" style="width:${pc}%"></div></div>
-      <small>${done.length} terminée(s) · ${active.length} à faire · ${late} en retard</small>
-    </article>`;
-  }).join('')}</div>`;
-}
-function performancePage() {
-  return `<div class="page-head"><div>
-    <h1>Performance</h1>
-    <p class="muted">Progression et tâches en retard de chaque utilisateur.</p>
-  </div></div>
-  <div class="perf-grid">${users.map(u => {
-    const active = tasks.filter(task => task.owner === u.id);
-    const done = history.filter(task => task.owner === u.id);
-    const today = todayKey();
-    const activeToday = active.filter(task => task.dueDate === today).length;
-    const doneToday = done.filter(task => task.dueDate === today).length;
-    const pc = percent(activeToday, doneToday);
     const late = active.filter(task => isLate(task)).length;
 
     return `<article class="perf-card">
